@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Provincetown Harbor Water Level</title>
+<style>
+/*
+VOICE: an operations graph, plain and exact, like the agency hydrograph it replaces.
+IDEA: the NWPS hydrograph, re-timed to Eastern Time.
+PICTURE: the water-level line itself, observed solid, forecast dashed, flood bands at the top.
+COLOUR and TYPE: white plot, navy observed, violet forecast, NWS flood colours; Inter.
+LAYOUT: one compact block about 650px wide: title row, figures, chart, footnote.
+*/
+:root{color-scheme:light dark;--bg:light-dark(#fff,#10141c);--ink:light-dark(#14181f,#e6e9ef);--mute:light-dark(#5b6472,#9aa3b2);--grid:light-dark(#e3e7ee,#262d3a);--obs:light-dark(#1d3fb8,#7fa2ff);--fc:light-dark(#8a2be2,#c79bff);--now:light-dark(#9aa3b2,#5b6472)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+.wrap{max-width:760px;margin:0 auto;padding:14px 14px 10px}
+h1{font-size:17px;line-height:1.2;margin:0;font-weight:650}
+.sub{color:var(--mute);font-size:13px;margin:2px 0 10px}
+.stats{display:flex;flex-wrap:wrap;gap:6px 22px;margin-bottom:8px}
+.stat b{display:block;font-size:20px;font-weight:650;white-space:nowrap}
+.stat span{color:var(--mute);font-size:13px;white-space:nowrap}
+.fig{position:relative;height:330px}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+svg text{font:12px Inter,system-ui,sans-serif;fill:var(--mute)}
+.leg{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:13px;color:var(--mute);margin-top:6px}
+.leg i{display:inline-block;width:18px;height:0;border-top:2.5px solid;vertical-align:middle;margin-right:6px}
+.foot{font-size:13px;color:var(--mute);margin-top:6px}
+.foot a{color:inherit}
+#tip{position:absolute;pointer-events:none;background:var(--bg);border:1px solid var(--grid);border-radius:6px;padding:4px 8px;font-size:13px;white-space:nowrap;display:none;box-shadow:0 2px 8px #0002}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Provincetown Harbor water level (ft MLLW)</h1>
+  <div class="sub">NWPS gauge PVHM3 · observed and forecast tide with surge · all times Eastern</div>
+  <div class="stats" id="stats"></div>
+  <div class="fig" id="fig"><svg id="s" role="img" aria-label="Water level chart"></svg><div id="tip"></div></div>
+  <div class="leg"><span><i style="border-color:var(--obs)"></i>Observed</span><span><i style="border-color:var(--fc);border-top-style:dashed"></i>Forecast</span><span id="legcats"></span></div>
+  <div class="foot" id="foot">Loading NOAA data…</div>
+</div>
+<script>
+{
+const API='https://api.water.noaa.gov/nwps/v1/gauges/pvhm3';
+const ms=t=>Date.parse(t);
+let ro=null;
+async function load(){
+  try{
+    const [g,s]=await Promise.all([fetch(API).then(r=>{if(!r.ok)throw r.status;return r.json()}),fetch(API+'/stageflow').then(r=>{if(!r.ok)throw r.status;return r.json()})]);
+    const ok=d=>d.primary>-900;
+    const ob=s.observed.data.filter(ok),fcd=s.forecast.data.filter(ok);
+    const start=ms(ob[ob.length-1].validTime)-3*864e5;
+    const c=g.flood.categories,cats={};
+    for(const k of ['action','minor','moderate','major'])if(c[k]&&c[k].stage>-900)cats[k]=c[k].stage;
+    render({obs:ob.map(d=>[ms(d.validTime),d.primary]).filter(p=>p[0]>=start),fc:fcd.map(d=>[ms(d.validTime),d.primary]),
+      fcIssued:ms(s.forecast.issuedTime),built:Date.now(),cats});
+  }catch(e){document.getElementById('foot').textContent='Could not reach NOAA just now ('+e+'). Retrying in 10 minutes.'}
+}
+function render(D){
+const TZ='America/New_York';
+const fmt=(o)=>new Intl.DateTimeFormat('en-US',Object.assign({timeZone:TZ},o));
+const fFull=fmt({weekday:'short',month:'short',day:'numeric',hour:'numeric',minute:'2-digit',timeZoneName:'short'});
+const fHour=fmt({hour:'numeric',hourCycle:'h23'});
+const fDay=fmt({weekday:'short',month:'numeric',day:'numeric'});
+const fH12=fmt({hour:'numeric'});
+const CAT={action:['Action','#f2c200'],minor:['Minor','#ff9900'],moderate:['Moderate','#e8231d'],major:['Major','#c0249b']};
+const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const obs=D.obs,fc=D.fc,cats=D.cats;
+const lastObs=obs[obs.length-1];
+const fcFuture=fc.filter(p=>p[0]>lastObs[0]);
+const crest=fcFuture.reduce((a,p)=>p[1]>a[1]?p:a,fcFuture[0]||lastObs);
+const catOf=v=>{let c='Below action';for(const k of ['action','minor','moderate','major'])if(cats[k]!=null&&v>=cats[k])c=CAT[k][0]+(k==='action'?'':' flood');return c};
+document.getElementById('stats').innerHTML=
+  `<div class="stat"><b>${esc(lastObs[1].toFixed(2))} ft</b><span>Latest, ${esc(fFull.format(lastObs[0]))}</span></div>`+
+  `<div class="stat"><b>${esc(crest[1].toFixed(1))} ft</b><span>Highest forecast, ${esc(fFull.format(crest[0]))} · ${esc(catOf(crest[1]))}</span></div>`;
+document.getElementById('legcats').innerHTML=Object.keys(CAT).filter(k=>cats[k]!=null).map(k=>`<span style="margin-right:12px"><i style="border-color:${CAT[k][1]}"></i>${CAT[k][0]} ${esc(cats[k])} ft</span>`).join('');
+document.getElementById('foot').innerHTML=`Forecast issued ${esc(fFull.format(D.fcIssued))}. Data loaded ${esc(fFull.format(D.built))}, refreshes every 10 minutes. Source: <a href="https://water.noaa.gov/gauges/pvhm3" target="_blank" rel="noopener">NOAA National Water Prediction Service</a>.`;
+const s=document.getElementById('s'),fig=document.getElementById('fig'),tip=document.getElementById('tip');
+const t0=obs[0][0],t1=Math.max(fc.length?fc[fc.length-1][0]:0,lastObs[0]);
+const vals=obs.concat(fc).map(p=>p[1]);
+const catVals=Object.values(cats);
+const yLo=Math.floor(Math.min(...vals))-1;
+const yHi=Math.ceil(Math.max(Math.max(...vals),...catVals))+1;
+let geo=null;
+const draw=()=>{
+  const W=s.clientWidth,H=s.clientHeight;if(!W||!H)return;
+  const narrow=W<520;
+  const m={l:36,r:narrow?8:74,t:8,b:narrow?34:40};
+  const X=t=>m.l+(t-t0)/(t1-t0)*(W-m.l-m.r),Y=v=>m.t+(yHi-v)/(yHi-yLo)*(H-m.t-m.b);
+  geo={X,Y,m,W,H};
+  let g='';
+  // flood bands
+  const keys=Object.keys(CAT).filter(k=>cats[k]!=null);
+  keys.forEach((k,i)=>{const lo=cats[k],hi=i<keys.length-1?cats[keys[i+1]]:yHi;
+    g+=`<rect x="${m.l}" y="${Y(hi)}" width="${W-m.l-m.r}" height="${Y(lo)-Y(hi)}" fill="${CAT[k][1]}" opacity=".13"/>`+
+       `<line x1="${m.l}" x2="${W-m.r}" y1="${Y(lo)}" y2="${Y(lo)}" stroke="${CAT[k][1]}" stroke-width="1.5"/>`;
+    if(!narrow)g+=`<text x="${W-m.r+6}" y="${Y(lo)+4}" style="fill:${CAT[k][1]};font-weight:600">${CAT[k][0]}</text>`;});
+  // y grid
+  const step=(yHi-yLo)>12?2:1;
+  for(let v=Math.ceil(yLo/step)*step;v<=yHi;v+=step){g+=`<line x1="${m.l}" x2="${W-m.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--grid)"/><text x="${m.l-6}" y="${Y(v)+4}" text-anchor="end">${v}</text>`}
+  // x grid in ET
+  const hStep=narrow?12:6;
+  for(let t=Math.ceil(t0/3600e3)*3600e3;t<=t1;t+=3600e3){
+    const h=+fHour.format(t)%24;if(h%hStep)continue;const x=X(t);
+    g+=`<line x1="${x}" x2="${x}" y1="${m.t}" y2="${H-m.b}" stroke="var(--grid)" ${h?'':'stroke-width="1.6"'}/>`;
+    if(h===0)g+=`<text x="${x}" y="${H-m.b+(narrow?16:30)}" text-anchor="middle" style="fill:var(--ink)">${esc(fDay.format(t))}</text>`;
+    if(!narrow)g+=`<text x="${x}" y="${H-m.b+15}" text-anchor="middle">${h===0?'12a':h===12?'12p':esc(fH12.format(t).replace(' AM','a').replace(' PM','p'))}</text>`;
+  }
+  // now line
+  const now=Date.now();if(now>t0&&now<t1){g+=`<line x1="${X(now)}" x2="${X(now)}" y1="${m.t}" y2="${H-m.b}" stroke="var(--now)" stroke-dasharray="2 3"/><text x="${X(now)+4}" y="${m.t+12}">now</text>`}
+  const path=a=>a.map((p,i)=>(i?'L':'M')+X(p[0]).toFixed(1)+' '+Y(p[1]).toFixed(1)).join('');
+  g+=`<path d="${path(fc)}" fill="none" stroke="var(--fc)" stroke-width="2" stroke-dasharray="6 4"/>`;
+  g+=`<path d="${path(obs)}" fill="none" stroke="var(--obs)" stroke-width="2"/>`;
+  g+=`<rect x="${m.l}" y="${m.t}" width="${W-m.l-m.r}" height="${H-m.t-m.b}" fill="none" stroke="var(--mute)" stroke-width=".8"/>`;
+  g+=`<g id="hov"></g>`;
+  s.innerHTML=g;
+};
+if(ro)ro.disconnect();ro=new ResizeObserver(draw);ro.observe(fig);draw();
+const near=(a,t)=>{let lo=0,hi=a.length-1;if(hi<0)return null;while(hi-lo>1){const mid=(lo+hi)>>1;a[mid][0]<t?lo=mid:hi=mid}return Math.abs(a[lo][0]-t)<Math.abs(a[hi][0]-t)?a[lo]:a[hi]};
+fig.onpointermove=e=>{
+  if(!geo)return;const r=fig.getBoundingClientRect(),x=e.clientX-r.left;
+  const t=t0+(x-geo.m.l)/(geo.W-geo.m.l-geo.m.r)*(t1-t0);if(t<t0||t>t1){tip.style.display='none';return}
+  const o=t<=lastObs[0]?near(obs,t):null,f=near(fc,t);
+  const p=o||f;if(!p)return;
+  const hov=document.getElementById('hov');
+  hov.innerHTML=`<line x1="${geo.X(p[0])}" x2="${geo.X(p[0])}" y1="${geo.m.t}" y2="${geo.H-geo.m.b}" stroke="var(--mute)"/>`+
+    (o?`<circle cx="${geo.X(o[0])}" cy="${geo.Y(o[1])}" r="4" fill="var(--obs)"/>`:'')+
+    (f&&Math.abs(f[0]-t)<5400e3?`<circle cx="${geo.X(f[0])}" cy="${geo.Y(f[1])}" r="4" fill="var(--fc)"/>`:'');
+  tip.innerHTML=`<b>${esc(fFull.format(p[0]))}</b><br>`+(o?`Observed ${esc(o[1].toFixed(2))} ft<br>`:'')+(f&&Math.abs(f[0]-t)<5400e3?`Forecast ${esc(f[1].toFixed(1))} ft`:'');
+  tip.style.display='block';
+  const tx=Math.min(Math.max(x+12,0),r.width-tip.offsetWidth);tip.style.left=tx+'px';tip.style.top='6px';
+};
+fig.onpointerleave=()=>{tip.style.display='none';const h=document.getElementById('hov');if(h)h.innerHTML=''};
+}
+load();setInterval(load,600000);
+}
+</script>
+</body>
+</html>
