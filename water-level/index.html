@@ -142,12 +142,12 @@ const draw=()=>{
   g+=`<path d="${path(fc)}" fill="none" stroke="var(--fc)" stroke-width="2" stroke-dasharray="6 4"/>`;
   g+=`<path d="${path(obs)}" fill="none" stroke="var(--obs)" stroke-width="2"/>`;
   for(const e of ext){
-    const x=X(e.t),y=Y(e.v),L=lblFmt(e.t),hi=e.kind>0;
+    const x=X(e.t),y=Y(e.v),L=lblFmt(e.t),hi=e.kind>0,hw=narrow?16:32,tx=Math.min(Math.max(x,m.l+hw),W-m.r-hw);
     const halo='paint-order:stroke;stroke:var(--bg);stroke-width:3px;stroke-linejoin:round';
     const l1=narrow?L.time:L.day+' '+L.time;
     g+=`<circle cx="${x}" cy="${y}" r="2.5" fill="var(--ink)"/>`;
-    g+=`<text x="${x}" y="${hi?y-(narrow?7:19):y+(narrow?15:15)}" text-anchor="middle" style="fill:var(--ink);font-weight:600;${halo}${narrow?';font-size:11px':''}">${esc(l1)}</text>`;
-    if(!narrow)g+=`<text x="${x}" y="${hi?y-7:y+27}" text-anchor="middle" style="${halo}">${esc(e.v.toFixed(1))} ft</text>`;
+    g+=`<text x="${tx}" y="${hi?y-(narrow?7:19):y+(narrow?15:15)}" text-anchor="middle" style="fill:var(--ink);font-weight:600;${halo}${narrow?';font-size:11px':''}">${esc(l1)}</text>`;
+    if(!narrow)g+=`<text x="${tx}" y="${hi?y-7:y+27}" text-anchor="middle" style="${halo}">${esc(e.v.toFixed(1))} ft</text>`;
   }
   g+=`<rect x="${m.l}" y="${m.t}" width="${W-m.l-m.r}" height="${H-m.t-m.b}" fill="none" stroke="var(--mute)" stroke-width=".8"/>`;
   g+=`<g id="hov"></g>`;
