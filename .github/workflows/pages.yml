@@ -18,6 +18,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Generate config.js
+        env:
+          WINDY_MAP_KEY: ${{ secrets.WINDY_MAP_KEY }}
+        run: |
+          printf 'window.PTOWN_TOOLS_CONFIG = %s;\n' \
+            "$(jq -n --arg windyMapKey "$WINDY_MAP_KEY" '{windyMapKey: $windyMapKey}')" \
+            > config.js
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
