@@ -174,7 +174,7 @@ function draw(){
   if(!M)return;
   const {obs,fc,preds,cats,fcEnd,yLo,yHi,ext}=M;
   const W=s.clientWidth,H=s.clientHeight;if(!W||!H)return;
-  const w0=win.a,w1=win.b,m={l:36,r:74,t:70,b:40},plotW=W-m.l-m.r;
+  const w0=win.a,w1=win.b,m={l:36,r:W<520?8:74,t:70,b:40},plotW=W-m.l-m.r;
   const X=t=>m.l+(t-w0)/(w1-w0)*plotW,Y=v=>m.t+(yHi-v)/(yHi-yLo)*(H-m.t-m.b);
   geo={X,Y,m,W,H,w0,w1};
   const pxDay=plotW/((w1-w0)/DAY);
@@ -184,7 +184,7 @@ function draw(){
   const keys=Object.keys(CAT).filter(k=>cats[k]!=null);
   keys.forEach((k,i)=>{const lo=cats[k],hi=i<keys.length-1?cats[keys[i+1]]:yHi;
     g+=`<rect x="${m.l}" y="${Y(hi)}" width="${plotW}" height="${Y(lo)-Y(hi)}" fill="${CAT[k][1]}" opacity=".13"/><line x1="${m.l}" x2="${W-m.r}" y1="${Y(lo)}" y2="${Y(lo)}" stroke="${CAT[k][1]}" stroke-width="1.5"/>`});
-  {let last=1e9;for(const k of keys.slice().reverse()){const y=Math.min(Y(cats[k])+4,last-12);last=y;g+=`<text x="${W-m.r+6}" y="${y}" style="fill:${CAT[k][1]};font-weight:600">${CAT[k][0]}</text>`}}
+  if(W>=520){let last=1e9;for(const k of keys.slice().reverse()){const y=Math.min(Y(cats[k])+4,last-12);last=y;g+=`<text x="${W-m.r+6}" y="${y}" style="fill:${CAT[k][1]};font-weight:600">${CAT[k][0]}</text>`}}
   const step=(yHi-yLo)>12?2:1;
   for(let v=Math.ceil(yLo/step)*step;v<=yHi;v+=step)g+=`<line x1="${m.l}" x2="${W-m.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--grid)"/><text x="${m.l-6}" y="${Y(v)+4}" text-anchor="end">${v}</text>`;
   // time axis (Eastern)
