@@ -80,7 +80,7 @@ function setWin(a,b,act){
 }
 function preset(days){
   if(!days){setWin(M.d0,M.d1,0);return}
-  const span=days*DAY,now=Date.now();setWin(now-span*0.25,now+span*0.75,days);
+  const now=Date.now();setWin(now-DAY,Math.min(now+days*DAY,M.d1),days);
 }
 document.getElementById('zb').onclick=e=>{const b=e.target.closest('button');if(b&&M)preset(+b.dataset.z)};
 function schedule(){if(raf)return;raf=requestAnimationFrame(()=>{raf=0;if(M){draw();drawNav()}})}
