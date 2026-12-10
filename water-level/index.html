@@ -37,6 +37,19 @@ svg text{font:12px Inter,system-ui,sans-serif;fill:var(--mute)}
 .leg i{display:inline-block;width:18px;height:0;border-top:2.5px solid;vertical-align:middle;margin-right:6px}
 .foot{font-size:13px;color:var(--mute);margin-top:6px}
 .foot a{color:inherit}
+html{scrollbar-color:var(--mute) var(--grid)}
+::-webkit-scrollbar{width:12px;height:12px}
+::-webkit-scrollbar-track{background:var(--grid)}
+::-webkit-scrollbar-thumb{background:var(--mute);border-radius:6px;border:2px solid var(--grid)}
+.more{position:fixed;left:0;right:0;bottom:0;height:56px;display:flex;align-items:flex-end;justify-content:center;padding-bottom:8px;pointer-events:none;background:linear-gradient(to bottom,transparent,var(--bg) 75%);opacity:0;transition:opacity .2s;z-index:5}
+.more span{background:var(--ink);color:var(--bg);font-size:12px;font-weight:650;border-radius:999px;padding:4px 12px}
+@media(max-width:520px){
+  .wrap{--h:clamp(260px,44vh,420px);padding:10px 10px 8px}
+  .stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px 10px}
+  .stat b{font-size:17px}
+  .stat span{white-space:normal;font-size:12px;line-height:1.3;display:block}
+  .sub{font-size:12px}
+}
 #tip{position:absolute;pointer-events:none;background:var(--bg);border:1px solid var(--grid);border-radius:6px;padding:4px 8px;font-size:13px;white-space:nowrap;display:none;box-shadow:0 2px 8px #0002;z-index:3}
 </style>
 </head>
@@ -51,6 +64,7 @@ svg text{font:12px Inter,system-ui,sans-serif;fill:var(--mute)}
   <div class="leg"><span><i style="border-color:var(--obs)"></i>Observed</span><span><i style="border-color:var(--fc);border-top-style:dashed"></i>NWPS forecast (with surge)</span><span><i style="border-color:var(--pr);border-top-style:dotted"></i>Tide prediction only (no surge)</span><span id="legcats"></span></div>
   <div class="foot" id="foot">Loading NOAA data…</div>
 </div>
+<div class="more" id="more" aria-hidden="true"><span>Scroll for more ▾</span></div>
 <script>
 {
 const API='https://api.water.noaa.gov/nwps/v1/gauges/pvhm3';
@@ -282,6 +296,10 @@ fig.onpointermove=e=>{
 };
 fig.onpointerleave=()=>{tip.style.display='none';const h=document.getElementById('hov');if(h)h.innerHTML=''};
 new ResizeObserver(schedule).observe(fig);new ResizeObserver(schedule).observe(nav);
+const moreEl=document.getElementById('more');
+function moreHint(){const el=document.documentElement,over=el.scrollHeight-innerHeight>12,atEnd=(window.scrollY||el.scrollTop)+innerHeight>=el.scrollHeight-8;moreEl.style.opacity=(over&&!atEnd)?'1':'0'}
+addEventListener('scroll',moreHint,{passive:true});addEventListener('resize',moreHint);
+new ResizeObserver(moreHint).observe(document.body);
 load();setInterval(load,600000);
 }
 </script>
