@@ -183,7 +183,8 @@ function draw(){
   let g=`<defs><clipPath id="cp"><rect x="${m.l}" y="${m.t}" width="${plotW}" height="${H-m.t-m.b}"/></clipPath></defs>`;
   const keys=Object.keys(CAT).filter(k=>cats[k]!=null);
   keys.forEach((k,i)=>{const lo=cats[k],hi=i<keys.length-1?cats[keys[i+1]]:yHi;
-    g+=`<rect x="${m.l}" y="${Y(hi)}" width="${plotW}" height="${Y(lo)-Y(hi)}" fill="${CAT[k][1]}" opacity=".13"/><line x1="${m.l}" x2="${W-m.r}" y1="${Y(lo)}" y2="${Y(lo)}" stroke="${CAT[k][1]}" stroke-width="1.5"/><text x="${W-m.r+6}" y="${Y(lo)+4}" style="fill:${CAT[k][1]};font-weight:600">${CAT[k][0]}</text>`});
+    g+=`<rect x="${m.l}" y="${Y(hi)}" width="${plotW}" height="${Y(lo)-Y(hi)}" fill="${CAT[k][1]}" opacity=".13"/><line x1="${m.l}" x2="${W-m.r}" y1="${Y(lo)}" y2="${Y(lo)}" stroke="${CAT[k][1]}" stroke-width="1.5"/>`});
+  {let last=1e9;for(const k of keys.slice().reverse()){const y=Math.min(Y(cats[k])+4,last-12);last=y;g+=`<text x="${W-m.r+6}" y="${y}" style="fill:${CAT[k][1]};font-weight:600">${CAT[k][0]}</text>`}}
   const step=(yHi-yLo)>12?2:1;
   for(let v=Math.ceil(yLo/step)*step;v<=yHi;v+=step)g+=`<line x1="${m.l}" x2="${W-m.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--grid)"/><text x="${m.l-6}" y="${Y(v)+4}" text-anchor="end">${v}</text>`;
   // time axis (Eastern)
@@ -200,8 +201,10 @@ function draw(){
     }
   }
   const now=Date.now(),halo='paint-order:stroke;stroke:var(--bg);stroke-width:3px;stroke-linejoin:round';
-  if(preds.length&&fcEnd>w0&&fcEnd<w1){const xe=X(fcEnd),left=xe>W-m.r-230,tx=left?xe-6:xe+6,an=left?'end':'start';
-    g+=`<line x1="${xe}" x2="${xe}" y1="20" y2="${H-m.b}" stroke="var(--pr)" stroke-width="2" stroke-dasharray="6 4"/><text x="${tx}" y="32" text-anchor="${an}" style="fill:var(--pr);font-weight:600;${halo}">NWPS forecast ends</text><text x="${tx}" y="46" text-anchor="${an}" style="fill:var(--pr);${halo}">tide predictions only from here, no surge</text>`}
+  if(preds.length&&fcEnd>w0&&fcEnd<w1){const xe=X(fcEnd);
+    const long=xe+6+215<=W||xe-6-215>=0,L1=long?'NWPS forecast ends':'Forecast ends',L2=long?'tide predictions only from here, no surge':'tide only, no surge',ww=long?215:125;
+    const start=xe+6+ww<=W-4,tx=start?xe+6:xe-6,an=start?'start':'end';
+    g+=`<line x1="${xe}" x2="${xe}" y1="20" y2="${H-m.b}" stroke="var(--pr)" stroke-width="2" stroke-dasharray="6 4"/><text x="${tx}" y="32" text-anchor="${an}" style="fill:var(--pr);font-weight:600;${halo}">${L1}</text><text x="${tx}" y="46" text-anchor="${an}" style="fill:var(--pr);${halo}">${L2}</text>`}
   if(now>w0&&now<w1){const xn=X(now);
     g+=`<line x1="${xn}" x2="${xn}" y1="${m.t-4}" y2="${H-m.b}" stroke="var(--now)" stroke-width="2" stroke-dasharray="6 4"/><text x="${xn}" y="${m.t-8}" text-anchor="middle" style="fill:var(--ink);font-weight:650;${halo}">Now</text>`}
   {// day scan along the top: Today, Tomorrow, +2 days ... +7 days
