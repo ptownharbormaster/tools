@@ -22,7 +22,13 @@ h1{font-size:17px;line-height:1.2;margin:0;font-weight:650}
 .stats{display:flex;flex-wrap:wrap;gap:6px 22px;margin-bottom:8px}
 .stat b{display:block;font-size:20px;font-weight:650;white-space:nowrap}
 .stat span{color:var(--mute);font-size:13px;white-space:nowrap}
-.scr{overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;scrollbar-width:thin}
+.scr{overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;scrollbar-width:none}
+.scr::-webkit-scrollbar{display:none}
+.sb{position:relative;height:22px;margin-top:6px;border-radius:11px;background:var(--grid);touch-action:none;cursor:pointer;user-select:none}
+.sb:focus-visible{outline:2px solid var(--obs);outline-offset:2px}
+.th{position:absolute;left:0;top:2px;bottom:2px;min-width:44px;border-radius:9px;background:var(--mute);cursor:grab;touch-action:none}
+.th:hover,.th.on{background:var(--ink)}
+.th.on{cursor:grabbing}
 .fig{position:relative;height:var(--h);min-width:100%}
 .fig>#s{position:absolute;inset:0;width:100%;height:100%;z-index:1}
 #ya{position:sticky;left:0;display:block;width:36px;height:var(--h);z-index:2}
@@ -43,7 +49,8 @@ svg text{font:12px Inter,system-ui,sans-serif;fill:var(--mute)}
   <div class="sub">NWPS gauge PVHM3 · observed and forecast water level, then tide predictions out to 10 days · all times Eastern</div>
   <div class="stats" id="stats"></div>
   <div class="scr" id="scr"><div class="fig" id="fig"><svg id="ya" aria-hidden="true"></svg><svg id="s" role="img" aria-label="Water level chart"></svg><div id="tip"></div></div></div>
-  <div class="bar"><button id="nowbtn" type="button">Jump to now</button><span>Scroll sideways for the full 10 days.</span></div>
+  <div class="sb" id="sb" role="scrollbar" aria-label="Scroll the chart sideways" aria-orientation="horizontal" tabindex="0"><div class="th" id="th"></div></div>
+  <div class="bar"><button id="nowbtn" type="button">Jump to now</button></div>
   <div class="leg"><span><i style="border-color:var(--obs)"></i>Observed</span><span><i style="border-color:var(--fc);border-top-style:dashed"></i>NWPS forecast (with surge)</span><span><i style="border-color:var(--pr);border-top-style:dotted"></i>Tide prediction only (no surge)</span><span id="legcats"></span></div>
   <div class="foot" id="foot">Loading NOAA data…</div>
 </div>
@@ -52,6 +59,23 @@ svg text{font:12px Inter,system-ui,sans-serif;fill:var(--mute)}
 const API='https://api.water.noaa.gov/nwps/v1/gauges/pvhm3';
 const ms=t=>Date.parse(t);
 let ro=null,first=true;
+const sbEl=document.getElementById('sb'),thEl=document.getElementById('th'),scrEl=document.getElementById('scr');
+function sync(){
+  const sw=scrEl.scrollWidth,cw=scrEl.clientWidth,bw=sbEl.clientWidth;
+  if(sw<=cw+1){sbEl.style.display='none';return}
+  sbEl.style.display='block';
+  const tw=Math.max(44,bw*cw/sw);thEl.style.width=tw+'px';
+  thEl.style.transform='translateX('+((bw-tw)*scrEl.scrollLeft/(sw-cw))+'px)';
+}
+scrEl.addEventListener('scroll',sync);
+window.addEventListener('resize',sync);
+let drag=null;
+thEl.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();thEl.setPointerCapture(e.pointerId);thEl.classList.add('on');drag={x:e.clientX,left:scrEl.scrollLeft}});
+thEl.addEventListener('pointermove',e=>{if(!drag)return;const sw=scrEl.scrollWidth,cw=scrEl.clientWidth,tw=thEl.offsetWidth,bw=sbEl.clientWidth;scrEl.scrollLeft=drag.left+(e.clientX-drag.x)*(sw-cw)/Math.max(1,bw-tw)});
+const endDrag=()=>{drag=null;thEl.classList.remove('on')};
+thEl.addEventListener('pointerup',endDrag);thEl.addEventListener('pointercancel',endDrag);
+sbEl.addEventListener('pointerdown',e=>{if(e.target!==sbEl)return;const r=thEl.getBoundingClientRect();scrEl.scrollBy({left:(e.clientX<r.left?-1:1)*scrEl.clientWidth*0.9,behavior:'smooth'})});
+sbEl.addEventListener('keydown',e=>{const k={ArrowLeft:-200,ArrowRight:200,PageUp:-scrEl.clientWidth*0.9,PageDown:scrEl.clientWidth*0.9}[e.key];if(k){e.preventDefault();scrEl.scrollBy({left:k})}else if(e.key==='Home'){e.preventDefault();scrEl.scrollTo({left:0})}else if(e.key==='End'){e.preventDefault();scrEl.scrollTo({left:scrEl.scrollWidth})}});
 async function load(){
   try{
     const [g,s]=await Promise.all([fetch(API).then(r=>{if(!r.ok)throw r.status;return r.json()}),fetch(API+'/stageflow').then(r=>{if(!r.ok)throw r.status;return r.json()})]);
@@ -180,7 +204,7 @@ if(ro)ro.disconnect();
 const keep=scr.scrollLeft;
 draw();
 if(first&&geo){scr.scrollLeft=Math.max(0,geo.X(Date.now()-20*3600e3)-geo.m.l);first=false}else scr.scrollLeft=keep;
-ro=new ResizeObserver(()=>draw());ro.observe(scr);
+ro=new ResizeObserver(()=>{draw();sync()});ro.observe(scr);sync();
 document.getElementById('nowbtn').onclick=()=>{if(geo)scr.scrollTo({left:Math.max(0,geo.X(Date.now()-20*3600e3)-geo.m.l),behavior:'smooth'})};
 const near=(a,t)=>{let lo=0,hi=a.length-1;if(hi<0)return null;while(hi-lo>1){const mid=(lo+hi)>>1;a[mid][0]<t?lo=mid:hi=mid}return Math.abs(a[lo][0]-t)<Math.abs(a[hi][0]-t)?a[lo]:a[hi]};
 fig.onpointermove=e=>{
