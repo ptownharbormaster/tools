@@ -17,7 +17,7 @@ This repository deploys static HTML and JavaScript files to GitHub Pages. It has
 ### Rules for each Windy service
 
 - **Windy Embed Widget:** Use `https://embed.windy.com` in an `<iframe>` when you need a quick weather map with no custom overlays.
-- **Windy Map Forecast API:** Use this API when a tool page needs an interactive Leaflet map with custom markers or harbor overlays. Restrict the key in Windy to the GitHub Pages URL (`https://provincetown-ma.github.io/tools`).
+- **Windy Map Forecast API:** Use this API when a tool page needs an interactive Leaflet map with custom markers or harbor overlays. Restrict the key in Windy to the GitHub Pages URL (`https://town-of-provincetown.github.io/tools`).
 - **Windy Point Forecast API and Webcams API:** Never put these keys in `config.js` or in browser JavaScript. Any visitor can read files deployed to GitHub Pages. If a tool needs Point Forecast or Webcams data, run a scheduled GitHub Actions workflow that uses a repository secret to write a static `.json` file into the deployed site.
 - **Windy Plugins:** Windy plugins run only inside `windy.com`. You cannot embed a Windy plugin in this repository or in Notion.
 
