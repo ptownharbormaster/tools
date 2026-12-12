@@ -1,0 +1,9 @@
+{
+  "install": "set -euo pipefail; if ! command -v jq >/dev/null 2>&1 && command -v apt-get >/dev/null 2>&1; then SUDO=''; command -v sudo >/dev/null 2>&1 && SUDO='sudo'; $SUDO apt-get update && $SUDO env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends jq; fi; command -v jq >/dev/null 2>&1; [ -f config.js ] || cp config.example.js config.js",
+  "terminals": [
+    {
+      "name": "Static Server",
+      "command": "python3 -m http.server 8000 --bind 127.0.0.1"
+    }
+  ]
+}
